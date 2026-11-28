@@ -2753,7 +2753,9 @@ document.addEventListener("keydown", ev => {
     const isSamsung = /SamsungBrowser/i.test(ua) && isAndroid;
     const fromApp = /^android-app:\/\//.test(document.referrer || "");   // lien ouvert depuis WhatsApp, SMS, Gmail…
     const inAppUA = !isSamsung && (/FBAN|FBAV|FB_IAB|FBIOS|Instagram|Messenger|TikTok|musical_ly|BytedanceWebview|Snapchat|LinkedInApp|MicroMessenger|Line\/|Pinterest|Twitter/i.test(ua) || (isAndroid && /; wv\)/.test(ua)));
-    const chromeIntent = "intent://" + location.host + location.pathname + location.search +
+    // Arrivée depuis le bouton "Ouvrir dans Chrome" : on ne relance pas Chrome une 2e fois (pas de boucle).
+    const viaChrome = /[?&]chrome=1\b/.test(location.search);
+    const chromeIntent = "intent://" + location.host + location.pathname + "?chrome=1" +
       "#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(location.href) + ";end";
 
     // Pictogrammes
@@ -2787,7 +2789,7 @@ document.addEventListener("keydown", ev => {
         "Ou copiez le lien et collez-le dans Chrome."],
       android: ["Android", [
         step(1,"dotsV","Cliquez en haut à droite sur les <b>3 points</b>."),
-        step(2,"phone","Touchez <b>Créer un raccourci</b> ou <b>Installer</b>."),
+        step(2,"addHome","Touchez <b>Ajouter à l'écran d'accueil</b>.<small>Ou « Installer l'appli ». Pas ce choix ? Touchez « Ouvrir dans Chrome ».</small>"),
         step(3,"check","Touchez <b>Installer</b>.")],
         "Déjà installée ? Cherchez l'icône sur l'écran d'accueil."],
       samsung: ["Samsung Internet", [
@@ -2842,6 +2844,7 @@ document.addEventListener("keydown", ev => {
     else if(isIOS && inAppUA && label) label.textContent = "Ouvrir dans Safari";
     else if(isAndroid && inAppUA && label) label.textContent = "Ouvrir dans Chrome";
     if(inAppUA || isSamsung) showKind(detectKind(), false);
+    if(viaChrome && isAndroid && !isSamsung && !inAppUA && label) label.textContent = "Installer maintenant";
 
     const openInChrome = () => {
       const t0 = Date.now();
@@ -2860,6 +2863,9 @@ document.addEventListener("keydown", ev => {
         deferred = null;
         return;
       }
+      // Android sans fenêtre "Installer" : souvent une fenêtre Chrome allégée (lien ouvert depuis Gmail, WhatsApp, SMS…),
+      // dont le menu n'a pas l'installation. On ouvre le vrai Chrome. Une seule fois : au retour (?chrome=1), on montre les étapes.
+      if(isAndroid && !viaChrome && !/Firefox\//.test(ua)){ openInChrome(); return; }
       if(!help.hidden && shownKind === detectKind()){ help.hidden = true; return; }
       showKind(detectKind(), false);
     });
