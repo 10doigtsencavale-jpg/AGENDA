@@ -488,6 +488,13 @@ window.addEventListener("popstate", () => {
   .video-btn.is-main{background:var(--accent);color:var(--accent-ink,#fff);}
   .video-btn.is-back{background:var(--surface);color:var(--ink);}
   .video-btn svg{width:20px;height:20px;flex:none;}
+  .video-sub{margin:-6px 0 0;font-size:17px;font-weight:600;color:#cfe0ff;}
+  .video-poster{position:relative;display:block;width:min(260px,62vw);aspect-ratio:640/1137;max-height:48vh;max-height:48dvh;border-radius:18px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35);}
+  .video-poster img{width:100%;height:100%;object-fit:cover;display:block;filter:brightness(.75);}
+  .video-poster-play{position:absolute;left:50%;top:36%;transform:translate(-50%,-50%);width:88px;height:88px;border-radius:50%;background:#fff;color:#1877f2;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.4);}
+  .video-poster-play svg{width:38px;height:38px;margin-left:4px;}
+  .video-btn.is-fb{background:#1877f2;color:#fff;}
+  .video-hint{margin:-6px 0 4px;font-size:15px;font-weight:600;color:#cfe0ff;}
   .video-ext{color:#fff;font-weight:700;font-size:15.5px;text-decoration:underline;text-underline-offset:3px;}
   .video-consent .video-ext{color:var(--ink);}
   .modal-body{padding:18px 22px 28px;}
@@ -1434,7 +1441,7 @@ function buildGroups(list){
     const seenVid = new Set();
     g.videos = [];
     for(const x of m){
-      if(x.video && !seenVid.has(x.video)){ seenVid.add(x.video); g.videos.push({url:x.video, artist:x.artist}); }
+      if(x.video && !seenVid.has(x.video)){ seenVid.add(x.video); g.videos.push({url:x.video, artist:x.artist, img:x.image||""}); }
     }
     if(g.multi){
       g.artist = m.map(x => x.artist).join(" + ");
@@ -2234,7 +2241,7 @@ function openModal(id){
   // partage public de cette page (contrôle de sécurité automatique).
   if(e.videos.length){
     modalVideoWrap.innerHTML = e.videos.map(v => `
-      <a class="video-badge-btn" href="${v.url}" target="_blank" rel="noopener" data-video-url="${escapeHtml(v.url)}" data-video-artist="${escapeHtml(v.artist)}" aria-label="Regarder la vidéo en langue des signes${e.videos.length > 1 ? " : " + escapeHtml(v.artist) : ""}">
+      <a class="video-badge-btn" href="${v.url}" target="_blank" rel="noopener" data-video-url="${escapeHtml(v.url)}" data-video-artist="${escapeHtml(v.artist)}" data-video-img="${escapeHtml(v.img||(e.posters[0]&&e.posters[0].src)||"")}" aria-label="Regarder la vidéo en langue des signes${e.videos.length > 1 ? " : " + escapeHtml(v.artist) : ""}">
         <span class="video-badge-img-wrap">
           <img src="${videoBadgeImg}" alt="">
           <span class="video-badge-play">${iconPlay}</span>
@@ -2613,32 +2620,30 @@ function videoEmbedInfo(url){
   }catch(_){}
   return null;
 }
-function renderVideo(info, url, artist){
+function renderVideo(info, url, artist, img){
+  // Maquette A (validée le 04/12/2026) : pas de lecteur intégré (les liens
+  // Facebook « share » ne s'y lisent pas). Affiche + gros bouton : la vidéo
+  // s'ouvre dans Facebook / Instagram.
+  const u = escapeHtml(url);
   const name = artist ? `<p class="video-name">${escapeHtml(artist)}</p>` : "";
-  const ext = `<a class="video-ext" href="${escapeHtml(url)}" target="_blank" rel="noopener">Ouvrir sur ${info.net}</a>`;
-  if(!videoConsent){
-    videoBox.innerHTML = `${name}
-      <button type="button" class="video-btn is-main" id="video-go">${iconPlay} Lancer la vidéo</button>`;
-    document.getElementById("video-go").addEventListener("click", () => { videoConsent = true; renderVideo(info, url, artist); });
-    document.getElementById("video-go").focus();
-    return;
-  }
+  const poster = img
+    ? `<a class="video-poster" href="${u}" target="_blank" rel="noopener" aria-label="Voir la vidéo en LSF sur ${info.net}"><img src="${escapeHtml(img)}" alt=""><span class="video-poster-play">${iconPlay}</span></a>`
+    : "";
   videoBox.innerHTML = `${name}
-    <iframe class="video-frame" title="Vidéo en langue des signes" src="${info.src}"
-      allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share; fullscreen" allowfullscreen
-      referrerpolicy="strict-origin-when-cross-origin"
-      sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation"></iframe>
-    <button type="button" class="video-btn is-back" id="video-back">← Revenir à l'agenda</button>
-    ${ext}`;
+    <p class="video-sub">Vidéo en LSF</p>
+    ${poster}
+    <a class="video-btn is-fb" id="video-go" href="${u}" target="_blank" rel="noopener">${iconPlay} Voir la vidéo</a>
+    <p class="video-hint">Elle s'ouvre dans ${info.net}.</p>
+    <button type="button" class="video-btn is-back" id="video-back">← Revenir à l'agenda</button>`;
   document.getElementById("video-back").addEventListener("click", closeVideo);
-  document.getElementById("video-back").focus();
+  document.getElementById("video-go").focus();
 }
 function openVideo(btn){
   const url = btn.dataset.videoUrl, info = videoEmbedInfo(url);
   if(!info) return false;
   lastVideoBtn = btn;
   const multi = document.querySelectorAll("#modal-video-wrap .video-badge-btn").length > 1;
-  renderVideo(info, url, multi ? btn.dataset.videoArtist : "");
+  renderVideo(info, url, multi ? btn.dataset.videoArtist : "", btn.dataset.videoImg || "");
   videoOverlay.hidden = false; navPush("video");
   document.getElementById("video-close").focus();
   return true;
